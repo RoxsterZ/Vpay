@@ -1,0 +1,289 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared hardened primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAccountId(accountId) {
+      return accountId in ['ROX', 'ROSEY'];
+    }
+
+    function otherAccountId(accountId) {
+      return accountId == 'ROX' ? 'ROSEY' : 'ROX';
+    }
+
+    function expectedAccountCode(accountId) {
+      return accountId == 'ROX' ? 'vpay-demo-rox' : 'vpay-demo-rosey';
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidAccount(data, accountId) {
+      return data.keys().hasAll([
+          'id', 'name', 'accountCode', 'balanceCents',
+          'alertsSeenAt', 'passcodeSalt', 'passcodeHash',
+          'passcodeLength', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'accountCode', 'balanceCents',
+          'alertsSeenAt', 'passcodeSalt', 'passcodeHash',
+          'passcodeLength', 'createdAt', 'updatedAt'
+        ])
+        && data.id == accountId
+        && data.name == accountId
+        && data.accountCode == expectedAccountCode(accountId)
+        && data.balanceCents is int && data.balanceCents >= 0 && data.balanceCents <= 1000000000
+        && isBoundedString(data.alertsSeenAt, 0, 40)
+        && isBoundedString(data.passcodeSalt, 0, 64)
+        && isBoundedString(data.passcodeHash, 0, 128)
+        && data.passcodeLength is int
+        && (data.passcodeLength == 0 || (data.passcodeLength >= 4 && data.passcodeLength <= 6))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, txId) {
+      return data.keys().hasAll([
+          'id', 'type', 'recipientName', 'recipientId',
+          'amountCents', 'note', 'timestamp', 'status',
+          'balanceAfterCents', 'createdByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'recipientName', 'recipientId',
+          'amountCents', 'note', 'timestamp', 'status',
+          'balanceAfterCents', 'createdByUid', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id == txId
+        && data.type in ['payment', 'received', 'deposit', 'reward']
+        && isBoundedString(data.recipientName, 1, 80)
+        && isBoundedString(data.recipientId, 1, 64)
+        && data.amountCents is int && data.amountCents > 0 && data.amountCents <= 1000000000
+        && isBoundedString(data.note, 0, 180)
+        && isBoundedString(data.timestamp, 1, 40)
+        && data.status == 'Simulated'
+        && data.balanceAfterCents is int && data.balanceAfterCents >= 0 && data.balanceAfterCents <= 1000000000
+        && data.createdByUid is string && data.createdByUid.size() <= 128 && data.createdByUid == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidEarnEntry(data, entryId) {
+      return data.keys().hasAll([
+          'id', 'taskId', 'taskTitle', 'difficulty',
+          'rewardCents', 'status', 'timestamp', 'createdByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'taskId', 'taskTitle', 'difficulty',
+          'rewardCents', 'status', 'timestamp', 'createdByUid', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id == entryId
+        && isValidId(data.taskId)
+        && isBoundedString(data.taskTitle, 1, 100)
+        && isBoundedString(data.difficulty, 1, 32)
+        && data.rewardCents is int && data.rewardCents > 0 && data.rewardCents <= 1000000
+        && data.status in ['Completed', 'Failed']
+        && isBoundedString(data.timestamp, 1, 40)
+        && data.createdByUid is string && data.createdByUid.size() <= 128 && data.createdByUid == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidClaimedTask(data, taskId) {
+      return data.keys().hasAll(['taskId', 'claimedByUid', 'claimedAt'])
+        && data.keys().hasOnly(['taskId', 'claimedByUid', 'claimedAt'])
+        && isValidId(data.taskId) && data.taskId == taskId
+        && data.claimedByUid is string && data.claimedByUid.size() <= 128 && data.claimedByUid == request.auth.uid
+        && data.claimedAt == request.time;
+    }
+
+    function isValidMessage(data, msgId) {
+      return data.keys().hasAll([
+          'id', 'from', 'to', 'text', 'kind',
+          'amountCents', 'txId', 'seen', 'timestamp',
+          'createdByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'from', 'to', 'text', 'kind',
+          'amountCents', 'txId', 'seen', 'timestamp',
+          'createdByUid', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id == msgId
+        && isValidAccountId(data.from)
+        && isValidAccountId(data.to)
+        && data.from != data.to
+        && isBoundedString(data.text, 1, 500)
+        && data.kind in ['text', 'payment']
+        && data.amountCents is int && data.amountCents >= 0 && data.amountCents <= 1000000000
+        && isBoundedString(data.txId, 0, 64)
+        && data.seen is bool
+        && isBoundedString(data.timestamp, 1, 40)
+        && data.createdByUid is string && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    // --- Conservation check for atomic ROX <-> ROSEY transfers ---
+    function isAtomicDebit(accountId) {
+      let delta = existing().balanceCents - incoming().balanceCents;
+      let otherPath = /databases/$(database)/documents/accounts/$(otherAccountId(accountId));
+      return delta > 0
+        && exists(otherPath)
+        && getAfter(otherPath).data.balanceCents == get(otherPath).data.balanceCents + delta;
+    }
+
+    function isAtomicCredit(accountId) {
+      let delta = incoming().balanceCents - existing().balanceCents;
+      let otherPath = /databases/$(database)/documents/accounts/$(otherAccountId(accountId));
+      return delta > 0
+        && exists(otherPath)
+        && getAfter(otherPath).data.balanceCents == get(otherPath).data.balanceCents - delta;
+    }
+
+    function isBoundedRewardCredit() {
+      let delta = incoming().balanceCents - existing().balanceCents;
+      return delta > 0 && delta <= 1000000;
+    }
+
+    // --- Accounts (ROX & ROSEY) ---
+    match /accounts/{accountId} {
+      allow get: if isVerifiedUser() && isValidAccountId(accountId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidAccountId(accountId)
+        && isValidAccount(incoming(), accountId)
+        && incoming().balanceCents == 1000000
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidAccountId(accountId)
+        && isValidAccount(incoming(), accountId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().id == existing().id
+        && incoming().name == existing().name
+        && incoming().accountCode == existing().accountCode
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update balance (atomic peer transfer, bounded reward credit, or reset to $10,000.00)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['balanceCents', 'updatedAt'])
+            && (
+              isAtomicDebit(accountId)
+              || isAtomicCredit(accountId)
+              || isBoundedRewardCredit()
+              || incoming().balanceCents == 1000000
+            ))
+          // Action: Set or change passcode hash
+          || incoming().diff(existing()).affectedKeys().hasOnly(['passcodeSalt', 'passcodeHash', 'passcodeLength', 'updatedAt'])
+          // Action: Mark alerts as seen
+          || incoming().diff(existing()).affectedKeys().hasOnly(['alertsSeenAt', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // Immutable bank ledger subcollection
+      match /transactions/{txId} {
+        allow get: if isVerifiedUser() && isValidAccountId(accountId) && isValidId(txId);
+        allow list: if isVerifiedUser() && isValidAccountId(accountId) && resource.data.status == 'Simulated';
+
+        allow create: if isVerifiedUser()
+          && isValidAccountId(accountId)
+          && isValidId(txId)
+          && isValidTransaction(incoming(), txId)
+          && existsAfter(/databases/$(database)/documents/accounts/$(accountId))
+          && incoming().balanceAfterCents == getAfter(/databases/$(database)/documents/accounts/$(accountId)).data.balanceCents;
+
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidAccountId(accountId)
+          && isValidId(txId)
+          && exists(/databases/$(database)/documents/accounts/$(accountId));
+      }
+
+      // Immutable earn challenge log subcollection
+      match /earnHistory/{entryId} {
+        allow get: if isVerifiedUser() && isValidAccountId(accountId) && isValidId(entryId);
+        allow list: if isVerifiedUser() && isValidAccountId(accountId) && resource.data.status in ['Completed', 'Failed'];
+
+        allow create: if isVerifiedUser()
+          && isValidAccountId(accountId)
+          && isValidId(entryId)
+          && isValidEarnEntry(incoming(), entryId)
+          && exists(/databases/$(database)/documents/accounts/$(accountId));
+
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidAccountId(accountId)
+          && isValidId(entryId)
+          && exists(/databases/$(database)/documents/accounts/$(accountId));
+      }
+
+      // One-time reward claim sentinel documents
+      match /claimedTasks/{taskId} {
+        allow get: if isVerifiedUser() && isValidAccountId(accountId) && isValidId(taskId);
+        allow list: if isVerifiedUser() && isValidAccountId(accountId) && resource.data.taskId != '';
+
+        allow create: if isVerifiedUser()
+          && isValidAccountId(accountId)
+          && isValidId(taskId)
+          && isValidClaimedTask(incoming(), taskId)
+          && exists(/databases/$(database)/documents/accounts/$(accountId));
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // --- Direct Messages (ROX <-> ROSEY) ---
+    match /messages/{msgId} {
+      allow get: if isVerifiedUser() && isValidId(msgId);
+      allow list: if isVerifiedUser() && resource.data.from in ['ROX', 'ROSEY'];
+
+      allow create: if isVerifiedUser()
+        && isValidId(msgId)
+        && isValidMessage(incoming(), msgId)
+        && incoming().seen == false
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (
+          (incoming().kind == 'text' && incoming().amountCents == 0 && incoming().txId == '')
+          || (incoming().kind == 'payment' && incoming().amountCents > 0 && isValidId(incoming().txId))
+        );
+
+      // Action: Mark message as seen (immutable content, sender, recipient, timestamps)
+      allow update: if isVerifiedUser()
+        && isValidId(msgId)
+        && isValidMessage(incoming(), msgId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['seen'])
+        && incoming().seen == true
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt;
+
+      allow delete: if false;
+    }
+  }
+}

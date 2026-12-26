@@ -1,0 +1,329 @@
+{
+  "entities": {
+    "Account": {
+      "title": "VPAY Virtual Account",
+      "description": "Shared virtual bank account state for one of the two official VPAY demo accounts (ROX or ROSEY). Monetary values use integer cents for exact rule-enforced conservation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["ROX", "ROSEY"],
+          "description": "Canonical account identifier matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "enum": ["ROX", "ROSEY"],
+          "description": "Display name matching the account ID."
+        },
+        "accountCode": {
+          "type": "string",
+          "enum": ["vpay-demo-rox", "vpay-demo-rosey"],
+          "description": "Official VPAY demo account routing identifier."
+        },
+        "balanceCents": {
+          "type": "integer",
+          "description": "Account demo balance stored as integer USD cents (e.g., 1000000 = $10,000.00)."
+        },
+        "alertsSeenAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp marking when notifications were last read."
+        },
+        "passcodeSalt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Hex-encoded salt for local/shared SHA-256 passcode verification, empty when unset."
+        },
+        "passcodeHash": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Hex-encoded SHA-256 passcode hash, empty when unset."
+        },
+        "passcodeLength": {
+          "type": "integer",
+          "description": "Length of the configured passcode (0 when unset, or 4..6)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on initial creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every mutation."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "accountCode",
+        "balanceCents",
+        "alertsSeenAt",
+        "passcodeSalt",
+        "passcodeHash",
+        "passcodeLength",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "VPAY Ledger Transaction",
+      "description": "Immutable simulated bank transaction record stored inside an account's transactions subcollection.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Transaction identifier matching the document ID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["payment", "received", "deposit", "reward"],
+          "description": "Transaction direction/category."
+        },
+        "recipientName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Counterparty or source label."
+        },
+        "recipientId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Counterparty routing ID."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Positive transaction amount in integer USD cents."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Optional descriptive memo."
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp string for client formatting."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Simulated"],
+          "description": "Explicit demo-only transaction status marker."
+        },
+        "balanceAfterCents": {
+          "type": "integer",
+          "description": "Account balance snapshot in integer cents after this entry."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the signed-in client that recorded the entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation (immutable)."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "recipientName",
+        "recipientId",
+        "amountCents",
+        "note",
+        "timestamp",
+        "status",
+        "balanceAfterCents",
+        "createdByUid",
+        "createdAt"
+      ]
+    },
+    "EarnHistoryEntry": {
+      "title": "VPAY Earn Challenge Entry",
+      "description": "Immutable record of a completed or failed virtual-reward challenge.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Entry identifier matching the document ID."
+        },
+        "taskId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Challenge task identifier."
+        },
+        "taskTitle": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Human-readable challenge title."
+        },
+        "difficulty": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Challenge difficulty label."
+        },
+        "rewardCents": {
+          "type": "integer",
+          "description": "Virtual reward value in integer cents."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Completed", "Failed"],
+          "description": "Challenge outcome status."
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp string."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the submitting client."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation (immutable)."
+        }
+      },
+      "required": [
+        "id",
+        "taskId",
+        "taskTitle",
+        "difficulty",
+        "rewardCents",
+        "status",
+        "timestamp",
+        "createdByUid",
+        "createdAt"
+      ]
+    },
+    "ClaimedTask": {
+      "title": "Claimed Earn Task Sentinel",
+      "description": "Prevents duplicate claiming of the same virtual-reward challenge across sessions/devices.",
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Claimed task ID matching the document ID."
+        },
+        "claimedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID that claimed the reward."
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when claimed."
+        }
+      },
+      "required": ["taskId", "claimedByUid", "claimedAt"]
+    },
+    "Message": {
+      "title": "VPAY Direct Message",
+      "description": "Real-time direct chat message or inline payment bubble between ROX and ROSEY.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Message ID matching document ID."
+        },
+        "from": {
+          "type": "string",
+          "enum": ["ROX", "ROSEY"],
+          "description": "Sender account ID."
+        },
+        "to": {
+          "type": "string",
+          "enum": ["ROX", "ROSEY"],
+          "description": "Recipient account ID (must differ from sender)."
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Message body or payment note."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["text", "payment"],
+          "description": "Whether this entry is a text message or an inline payment card."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Transfer amount in integer cents for payment messages, 0 for text messages."
+        },
+        "txId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Related transaction ID for payment messages, empty for text messages."
+        },
+        "seen": {
+          "type": "boolean",
+          "description": "Whether the recipient has viewed this message."
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp string for client display and sorting."
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the creating client."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation (immutable)."
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to",
+        "text",
+        "kind",
+        "amountCents",
+        "txId",
+        "seen",
+        "timestamp",
+        "createdByUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "The two official shared VPAY demo accounts (ROX and ROSEY)."
+    },
+    "/accounts/{accountId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Immutable bank ledger entries scoped to ROX or ROSEY."
+    },
+    "/accounts/{accountId}/earnHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/EarnHistoryEntry" },
+      "description": "Immutable earn challenge attempt log scoped to ROX or ROSEY."
+    },
+    "/accounts/{accountId}/claimedTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ClaimedTask" },
+      "description": "One-time reward claim sentinel documents scoped to ROX or ROSEY."
+    },
+    "/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Shared real-time direct messages and inline payment bubbles between ROX and ROSEY."
+    }
+  }
+}

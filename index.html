@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>VPAY — Demo Wallet & Virtual Rewards</title>
+    <meta name="description" content="VPAY is a fictional demo wallet and virtual rewards experience with simulated payments, immersive QR scanning, passcode lock, and interactive Earn challenges. No real money is used." />
+    <meta property="og:title" content="VPAY — Demo Wallet & Virtual Rewards" />
+    <meta property="og:description" content="Fictional wallet and virtual rewards demo with QR scanning, Earn challenges, and subtle sound design. Demo app — no real money." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('vpay_v4_theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F5F4F1] dark:bg-[#101114] text-[#141518] dark:text-[#F5F5F7] antialiased selection:bg-[#B8C6FF]/30">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

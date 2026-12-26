@@ -1,0 +1,6 @@
+{
+  "name": "VPAY",
+  "description": "VPAY is a fictional, mobile-first demo digital wallet with simulated payments, demo QR scanning, passcode protection, and transaction history. No real money is used.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
